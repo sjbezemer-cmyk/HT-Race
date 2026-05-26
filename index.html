@@ -1,0 +1,728 @@
+<!DOCTYPE html><script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "Ht Race Dashboard",
+  "schemaVersion": 1,
+  "description": "78e HT Race 2026 — schipper & navigator briefing dashboard. Wind, getijden, zeilstrategie, concurrenten en checklist voor de Harlingen-Terschelling race op 28-29 mei 2026 met een Swan 54."
+}
+</script>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>78e HT Race — Briefing Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f4f8; color: #1a2332; font-size: 14px; line-height: 1.5; }
+
+  .header { background: linear-gradient(135deg, #0d2b4e 0%, #1a4a7a 60%, #1e6091 100%); color: white; padding: 20px 24px 16px; }
+  .header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .race-title { font-size: 22px; font-weight: 700; }
+  .race-subtitle { font-size: 13px; opacity: 0.75; margin-top: 2px; }
+  .countdown-box { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 10px 16px; text-align: center; min-width: 110px; }
+  .countdown-num { font-size: 28px; font-weight: 800; line-height: 1; }
+  .countdown-label { font-size: 11px; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.5px; }
+  .header-meta { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .meta-chip { background: rgba(255,255,255,0.12); border-radius: 20px; padding: 4px 12px; font-size: 12px; }
+
+  .main { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: white; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .card-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #5a6a7e; margin-bottom: 12px; }
+  .status-banner { background: #fff8e1; border: 1px solid #f0c040; border-radius: 10px; padding: 10px 14px; font-size: 13px; display: flex; align-items: center; gap: 8px; color: #7a5c00; }
+  .status-banner.alert { background: #fff0ee; border-color: #e74c3c; color: #7a1a00; }
+
+  .schedule-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .schedule-item { background: #f7faff; border: 1.5px solid #d0e4f7; border-radius: 10px; padding: 12px; }
+  .schedule-item.active { border-color: #1a6fc4; background: #edf5ff; }
+  .sch-day { font-size: 11px; color: #5a6a7e; text-transform: uppercase; letter-spacing: 0.5px; }
+  .sch-time { font-size: 24px; font-weight: 800; color: #1a2332; line-height: 1.1; }
+  .sch-route { font-size: 12px; color: #1a6fc4; font-weight: 600; margin-top: 2px; }
+  .sch-loc { font-size: 11px; color: #7a8a9e; margin-top: 3px; }
+
+  .day-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .day-tab { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1.5px solid #d0e4f7; background: #f7faff; cursor: pointer; font-size: 12px; font-weight: 600; color: #5a6a7e; text-align: center; transition: all 0.15s; }
+  .day-tab.active { background: #1a6fc4; border-color: #1a6fc4; color: white; }
+
+  .wind-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .wind-stat { background: #f7faff; border-radius: 9px; padding: 10px; text-align: center; }
+  .wind-stat-val { font-size: 22px; font-weight: 800; color: #1a4a7a; line-height: 1; }
+  .wind-stat-unit { font-size: 11px; color: #7a8a9e; }
+  .wind-stat-label { font-size: 11px; color: #5a6a7e; margin-top: 3px; }
+
+  .wind-compass { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .compass-ring { width: 80px; height: 80px; border-radius: 50%; border: 2px solid #d0e4f7; background: #f7faff; position: relative; flex-shrink: 0; }
+  .compass-arrow { position: absolute; top: 50%; left: 50%; width: 3px; height: 30px; background: linear-gradient(to bottom, #e74c3c 0%, #e74c3c 50%, #aaa 50%); border-radius: 2px; transform-origin: 50% 100%; }
+  .compass-labels .compass-dir { font-size: 20px; font-weight: 800; color: #1a4a7a; }
+  .compass-labels .compass-dir-sub { font-size: 11px; color: #7a8a9e; }
+  .model-badge { display: inline-flex; align-items: center; gap: 4px; background: #edf5ff; border: 1px solid #b8d8f8; border-radius: 12px; padding: 2px 8px; font-size: 11px; color: #1a4a7a; font-weight: 600; margin-top: 5px; }
+
+  .chart-wrap { height: 150px; position: relative; }
+  .wind-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+  .wind-table th { background: #f0f4f8; padding: 6px 8px; text-align: left; font-weight: 600; color: #5a6a7e; border-bottom: 1px solid #e0e8f0; }
+  .wind-table td { padding: 7px 8px; border-bottom: 1px solid #f0f4f8; }
+  .wind-table tr:last-child td { border-bottom: none; }
+  .bft-badge { display: inline-block; background: #e3f0ff; color: #1a4a7a; border-radius: 5px; padding: 1px 7px; font-weight: 700; font-size: 11px; }
+  .bft-badge.bft4 { background: #fff0cc; color: #7a4a00; }
+  .bft-badge.bft1 { background: #f0fff4; color: #276a40; }
+
+  .tidal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tidal-day-title { font-size: 12px; font-weight: 700; color: #1a4a7a; margin-bottom: 8px; padding-bottom: 5px; border-bottom: 1.5px solid #d0e4f7; }
+  .tidal-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid #f0f4f8; font-size: 12px; }
+  .tidal-row:last-child { border-bottom: none; }
+  .tidal-type { color: #5a6a7e; }
+  .tidal-time { font-weight: 700; }
+  .tidal-height { color: #1a6fc4; font-weight: 600; }
+  .tidal-row.start-marker { background: #edf5ff; border-radius: 6px; padding: 5px 7px; margin: 3px 0; border: 1px solid #b8d8f8; }
+  .tidal-row.start-marker .tidal-type { color: #1a6fc4; font-weight: 700; }
+  .tidal-note { margin-top: 8px; font-size: 11px; color: #5a6a7e; background: #f7faff; border-radius: 7px; padding: 7px 9px; border: 1px solid #d0e4f7; }
+
+  .stroomatlas-wrap { position: relative; }
+  .slider-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .slider-row label { font-size: 12px; color: #5a6a7e; white-space: nowrap; }
+  .tidal-slider { flex: 1; accent-color: #1a6fc4; }
+  .slider-phase { font-size: 13px; font-weight: 700; color: #1a4a7a; min-width: 90px; text-align: right; }
+  .map-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #5a6a7e; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .tide-info-bar { background: #f7faff; border: 1px solid #d0e4f7; border-radius: 8px; padding: 8px 12px; margin-top: 8px; font-size: 12px; color: #1a2332; display: flex; gap: 16px; flex-wrap: wrap; }
+
+  .delta-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .delta-updates { font-size: 11px; color: #7a8a9e; }
+  .delta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .delta-card { background: #f7faff; border: 1.5px solid #d0e4f7; border-radius: 10px; padding: 11px 13px; }
+  .delta-card.up { border-color: #e74c3c; background: #fef0ee; }
+  .delta-card.down { border-color: #27ae60; background: #edfaf3; }
+  .delta-card.neutral { border-color: #d0e4f7; }
+  .delta-label { font-size: 11px; color: #7a8a9e; margin-bottom: 4px; }
+  .delta-val { font-size: 18px; font-weight: 800; color: #1a2332; line-height: 1; }
+  .delta-prev { font-size: 11px; color: #9a9aaa; margin-top: 2px; }
+  .delta-change { font-size: 12px; font-weight: 700; margin-top: 4px; }
+  .delta-card.up .delta-change { color: #c0392b; }
+  .delta-card.down .delta-change { color: #27ae60; }
+  .delta-card.neutral .delta-change { color: #7a8a9e; }
+  .delta-history-title { font-size: 12px; font-weight: 600; color: #5a6a7e; margin-bottom: 8px; }
+  .history-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f0f4f8; font-size: 12px; }
+  .history-row:last-child { border-bottom: none; }
+  .history-date { color: #7a8a9e; }
+  .history-wind { font-weight: 700; color: #1a4a7a; }
+  .history-delta { font-size: 11px; }
+  .history-delta.pos { color: #c0392b; }
+  .history-delta.neg { color: #27ae60; }
+  .history-delta.zero { color: #aaa; }
+  .no-history { font-size: 12px; color: #aaa; font-style: italic; padding: 8px 0; }
+
+  .strategy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sail-card { background: #f7faff; border: 1.5px solid #d0e4f7; border-radius: 10px; padding: 12px; }
+  .sail-card.highlight { border-color: #1a6fc4; background: #edf5ff; }
+  .sail-card.warning { border-color: #e67e22; background: #fff7ee; }
+  .sail-name { font-size: 13px; font-weight: 700; color: #1a2332; margin-bottom: 4px; }
+  .sail-when { font-size: 11px; color: #5a6a7e; margin-bottom: 4px; }
+  .sail-note { font-size: 11px; color: #7a8a9e; }
+  .sail-badge { display: inline-block; background: #1a6fc4; color: white; border-radius: 4px; padding: 1px 7px; font-size: 10px; font-weight: 700; margin-bottom: 5px; }
+  .sail-badge.secondary { background: #5a6a7e; }
+  .sail-badge.warn { background: #e67e22; }
+  .nav-tips { margin-top: 12px; }
+  .nav-tip { display: flex; gap: 8px; padding: 7px 0; border-bottom: 1px solid #f0f4f8; font-size: 12px; }
+  .nav-tip:last-child { border-bottom: none; }
+  .nav-tip-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+
+  .comp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .comp-table th { background: #f0f4f8; padding: 6px 10px; text-align: left; font-weight: 600; color: #5a6a7e; border-bottom: 1px solid #e0e8f0; }
+  .comp-table td { padding: 7px 10px; border-bottom: 1px solid #f0f4f8; }
+  .comp-table tr:last-child td { border-bottom: none; }
+  .class-badge { display: inline-block; padding: 1px 8px; border-radius: 5px; font-size: 10px; font-weight: 700; }
+  .cls1 { background: #fdecea; color: #c0392b; }
+  .cls4 { background: #fff0cc; color: #7a4a00; }
+  .comp-section-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #5a6a7e; padding: 8px 10px 4px; background: #fafbfc; border-bottom: 1px solid #f0f4f8; }
+
+  .checklist { list-style: none; }
+  .check-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f0f4f8; cursor: pointer; user-select: none; }
+  .check-item:last-child { border-bottom: none; }
+  .check-box { width: 18px; height: 18px; border-radius: 5px; border: 2px solid #b0c4de; background: white; flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .check-item.done .check-box { background: #27ae60; border-color: #27ae60; }
+  .check-item.done .check-box::after { content: '✓'; color: white; font-size: 11px; font-weight: 700; }
+  .check-item.done .check-text { text-decoration: line-through; color: #9a9a9a; }
+  .check-text { font-size: 13px; }
+  .check-text em { font-style: normal; font-weight: 700; color: #1a6fc4; }
+
+  .links-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .link-btn { display: block; background: #f7faff; border: 1.5px solid #d0e4f7; border-radius: 9px; padding: 10px 12px; text-decoration: none; color: #1a4a7a; font-size: 12px; font-weight: 600; }
+  .link-btn:hover { background: #edf5ff; border-color: #1a6fc4; }
+  .link-icon { font-size: 16px; display: block; margin-bottom: 3px; }
+
+  .update-bar { background: #f0f4f8; border-top: 1px solid #e0e8f0; padding: 10px 16px; font-size: 11px; color: #7a8a9e; display: flex; justify-content: space-between; align-items: center; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="race-title">⛵ 78e HT Race 2026</div>
+      <div class="race-subtitle">Harlingen → Terschelling → Harlingen &nbsp;·&nbsp; Swan 54</div>
+    </div>
+    <div class="countdown-box">
+      <div class="countdown-num" id="daysLeft">—</div>
+      <div class="countdown-label">dagen tot start</div>
+    </div>
+  </div>
+  <div class="header-meta">
+    <div class="meta-chip">📅 28–29 mei 2026</div>
+    <div class="meta-chip">🏁 120 boten · 9 klassen</div>
+    <div class="meta-chip">🌊 West-Waddenzee</div>
+    <div class="meta-chip">⚓ Categorie A</div>
+  </div>
+</div>
+
+<div class="main">
+
+  <div class="status-banner alert">
+    ⚠️ <span><strong>WINDRICHTING GEWIJZIGD t.o.v. vorige verwachting.</strong> Do 28 mei: NNO/NO ~5 kts (was: ZW ~10 kts). Vr 29 mei: ZZO→W ~11 kts met vlagen tot 22 kts. Update: Windfinder Superforecast 26 mei 15:26 + GFS.</span>
+  </div>
+
+  <!-- STARTPROGRAMMA -->
+  <div class="card">
+    <div class="card-title">🏁 Startprogramma</div>
+    <div class="schedule-grid">
+      <div class="schedule-item active">
+        <div class="sch-day">Do 28 mei · Heen</div>
+        <div class="sch-time">10:20</div>
+        <div class="sch-route">Harlingen → Terschelling</div>
+        <div class="sch-loc">📍 Start: Kimstergat</div>
+      </div>
+      <div class="schedule-item">
+        <div class="sch-day">Vr 29 mei · Terug</div>
+        <div class="sch-time">12:20</div>
+        <div class="sch-route">Terschelling → Harlingen</div>
+        <div class="sch-loc">📍 Start: Noord Meep</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WIND -->
+  <div class="card">
+    <div class="card-title">💨 Windverwachting — Windfinder Superforecast + GFS</div>
+    <div class="day-tabs">
+      <div class="day-tab active" onclick="showDay(0,this)">Do 28 mei</div>
+      <div class="day-tab" onclick="showDay(1,this)">Vr 29 mei</div>
+    </div>
+
+    <div id="day-0">
+      <div class="wind-summary">
+        <div class="wind-stat"><div class="wind-stat-val" id="avgDo">—</div><div class="wind-stat-unit">kts gem.</div><div class="wind-stat-label">Windsnelheid</div></div>
+        <div class="wind-stat"><div class="wind-stat-val" id="maxDo">—</div><div class="wind-stat-unit">kts max</div><div class="wind-stat-label">Vlagen</div></div>
+        <div class="wind-stat"><div class="wind-stat-val" id="bftDo">—</div><div class="wind-stat-unit">Bft</div><div class="wind-stat-label">Beaufort</div></div>
+      </div>
+      <div class="wind-compass">
+        <div class="compass-ring"><div class="compass-arrow" id="compassDo" style="transform:translate(-50%,-100%) rotate(35deg);"></div></div>
+        <div class="compass-labels">
+          <div class="compass-dir" id="dirDo">—</div>
+          <div class="compass-dir-sub">Verwachte windrichting</div>
+          <div class="compass-dir-sub" style="color:#27ae60;margin-top:4px;">✅ Geen waarschuwingen</div>
+          <div class="model-badge">🛰️ Windfinder Superforecast (KNMI/ECMWF)</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="windChart0"></canvas></div>
+      <table class="wind-table" id="windTable0">
+        <tr><th>Periode</th><th>Wind</th><th>Vlagen</th><th>Bft</th><th>Richting</th></tr>
+        <tr><td>06–09</td><td>5–6 kts</td><td>~9 kts</td><td><span class="bft-badge bft1">Bft 1–2</span></td><td>NNO → NO</td></tr>
+        <tr><td><strong>09–12 ⚑ Start</strong></td><td><strong>3–6 kts</strong></td><td>~7 kts</td><td><span class="bft-badge bft1">Bft 1–2</span></td><td>NO</td></tr>
+        <tr><td>12–15</td><td>2–3 kts</td><td>~5 kts</td><td><span class="bft-badge bft1">Bft 1</span></td><td>NNO (light)</td></tr>
+        <tr><td>15–18</td><td>3–5 kts</td><td>~6 kts</td><td><span class="bft-badge bft1">Bft 1–2</span></td><td>NNO → NO</td></tr>
+        <tr><td>18–21</td><td>9 kts</td><td>~12 kts</td><td><span class="bft-badge">Bft 3</span></td><td>NO</td></tr>
+      </table>
+    </div>
+
+    <div id="day-1" style="display:none;">
+      <div class="wind-summary">
+        <div class="wind-stat"><div class="wind-stat-val" id="avgVr">—</div><div class="wind-stat-unit">kts gem.</div><div class="wind-stat-label">Windsnelheid</div></div>
+        <div class="wind-stat"><div class="wind-stat-val" id="maxVr">—</div><div class="wind-stat-unit">kts max</div><div class="wind-stat-label">Vlagen</div></div>
+        <div class="wind-stat"><div class="wind-stat-val" id="bftVr">—</div><div class="wind-stat-unit">Bft</div><div class="wind-stat-label">Beaufort</div></div>
+      </div>
+      <div class="wind-compass">
+        <div class="compass-ring"><div class="compass-arrow" id="compassVr" style="transform:translate(-50%,-100%) rotate(208deg);"></div></div>
+        <div class="compass-labels">
+          <div class="compass-dir" id="dirVr">—</div>
+          <div class="compass-dir-sub">Verwachte windrichting</div>
+          <div class="compass-dir-sub" style="color:#e67e22;margin-top:4px;">⚠️ Vlagen tot 22 kts</div>
+          <div class="model-badge">🛰️ Windfinder GFS (Terschelling)</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="windChart1"></canvas></div>
+      <table class="wind-table" id="windTable1">
+        <tr><th>Periode</th><th>Wind</th><th>Vlagen</th><th>Bft</th><th>Richting</th></tr>
+        <tr><td>08–11</td><td>13 kts</td><td>~22 kts</td><td><span class="bft-badge bft4">Bft 3–4</span></td><td>ZZO</td></tr>
+        <tr><td><strong>11–14 ⚑ Start</strong></td><td><strong>12–13 kts</strong></td><td>~18 kts</td><td><span class="bft-badge bft4">Bft 3–4</span></td><td>Z → ZZW</td></tr>
+        <tr><td>14–17</td><td>10–12 kts</td><td>~16 kts</td><td><span class="bft-badge">Bft 3</span></td><td>ZZW → WZW</td></tr>
+        <tr><td>17–20</td><td>7–10 kts</td><td>~13 kts</td><td><span class="bft-badge">Bft 2–3</span></td><td>WZW → W</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- GETIJDEN -->
+  <div class="card">
+    <div class="card-title">🌊 Getijden — Harlingen / Terschelling (Windfinder)</div>
+    <div class="tidal-grid">
+      <div>
+        <div class="tidal-day-title">Do 28 mei — Heen (Harlingen)</div>
+        <div class="tidal-row"><span class="tidal-type">▲ Hoogtij</span><span class="tidal-time">~08:24</span><span class="tidal-height">1.9m</span></div>
+        <div class="tidal-row start-marker"><span class="tidal-type">⚑ Start race</span><span class="tidal-time">10:20</span><span class="tidal-height">Eb ↓</span></div>
+        <div class="tidal-row"><span class="tidal-type">▼ Laagtij</span><span class="tidal-time">~15:36</span><span class="tidal-height">0.1m</span></div>
+        <div class="tidal-row"><span class="tidal-type">▲ Hoogtij</span><span class="tidal-time">~20:40</span><span class="tidal-height">2.1m</span></div>
+        <div class="tidal-note">💡 <strong>Eb bij start</strong> = gunstige meestroom richting Terschelling. Let op droogvallende platen na 12:00.</div>
+      </div>
+      <div>
+        <div class="tidal-day-title">Vr 29 mei — Terug (Terschelling)</div>
+        <div class="tidal-row"><span class="tidal-type">▲ Hoogtij</span><span class="tidal-time">~08:07</span><span class="tidal-height">2.2m</span></div>
+        <div class="tidal-row start-marker"><span class="tidal-type">⚑ Start race</span><span class="tidal-time">12:20</span><span class="tidal-height">Eb ↓</span></div>
+        <div class="tidal-row"><span class="tidal-type">▼ Laagtij</span><span class="tidal-time">~14:40</span><span class="tidal-height">0.3m</span></div>
+        <div class="tidal-row"><span class="tidal-type">▲ Hoogtij</span><span class="tidal-time">~20:19</span><span class="tidal-height">2.3m</span></div>
+        <div class="tidal-note">💡 Stroom keert richting Harlingen na start. Laagtij 14:40 vroeg in race — houd de geul aan!</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STROOMKAART -->
+  <div class="card">
+    <div class="card-title">🗺️ Stroomatlaskaart — West-Waddenzee</div>
+    <div class="stroomatlas-wrap">
+      <div class="slider-row">
+        <label>Tijd t.o.v. HW Harlingen:</label>
+        <input type="range" class="tidal-slider" id="tidalSlider" min="-6" max="6" value="-2" step="1" oninput="updateMap(this.value)">
+        <span class="slider-phase" id="sliderLabel">HW −2h</span>
+      </div>
+      <div class="map-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#1a6fc4;"></div> Vaargeul</div>
+        <div class="legend-item"><span style="color:#e74c3c;font-size:14px;">→</span> Vloed</div>
+        <div class="legend-item"><span style="color:#1a6fc4;font-size:14px;">→</span> Eb</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f5e6a3;border:1px solid #ccc;"></div> Droogvallend</div>
+        <div class="legend-item"><span style="color:#e67e22;">⚑</span> Start</div>
+        <div class="legend-item"><span style="color:#e74c3c;">🌬️</span> Wind (model)</div>
+      </div>
+
+      <svg id="wadMap" viewBox="0 0 500 320" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;border-radius:10px;border:1px solid #d0e4f7;background:#d0ebf7;">
+        <rect x="0" y="0" width="500" height="90" fill="#a8d8ea"/>
+        <text x="250" y="20" text-anchor="middle" fill="#4a7a9b" font-size="11" font-weight="600">NOORDZEE</text>
+        <ellipse cx="380" cy="75" rx="85" ry="18" fill="#c8d8a0"/>
+        <text x="380" y="78" text-anchor="middle" fill="#3a5a20" font-size="10" font-weight="700">TERSCHELLING</text>
+        <ellipse cx="135" cy="72" rx="65" ry="15" fill="#c8d8a0"/>
+        <text x="135" y="76" text-anchor="middle" fill="#3a5a20" font-size="10" font-weight="700">VLIELAND</text>
+
+        <rect x="0" y="90" width="500" height="165" fill="#b8dcee"/>
+
+        <ellipse cx="260" cy="130" rx="60" ry="20" fill="#e8d8a0" stroke="#c8b870" stroke-width="0.5" opacity="0.85" id="plaat1"/>
+        <ellipse cx="140" cy="145" rx="45" ry="15" fill="#e8d8a0" stroke="#c8b870" stroke-width="0.5" opacity="0.85" id="plaat2"/>
+        <ellipse cx="395" cy="135" rx="40" ry="12" fill="#e8d8a0" stroke="#c8b870" stroke-width="0.5" opacity="0.85" id="plaat3"/>
+        <ellipse cx="320" cy="175" rx="35" ry="10" fill="#e8d8a0" stroke="#c8b870" stroke-width="0.5" opacity="0.85" id="plaat4"/>
+        <text x="260" y="133" text-anchor="middle" fill="#8a7030" font-size="8">Noorderbalg</text>
+        <text x="140" y="148" text-anchor="middle" fill="#8a7030" font-size="8">Vliesloot</text>
+
+        <rect x="0" y="255" width="500" height="65" fill="#c8c8a8"/>
+        <text x="250" y="290" text-anchor="middle" fill="#5a5a40" font-size="11" font-weight="600">FRIESLAND — VASTELAND</text>
+
+        <rect x="178" y="240" width="28" height="20" fill="#7a7a9a" rx="2"/>
+        <text x="192" y="252" text-anchor="middle" fill="white" font-size="7" font-weight="700">HL</text>
+        <path d="M192,240 L192,210 C192,195 198,185 210,178 L230,168" fill="none" stroke="#1a6fc4" stroke-width="6" stroke-linecap="round" opacity="0.7"/>
+        <path d="M230,168 L250,152 C260,142 265,132 265,120 L265,108" fill="none" stroke="#1a6fc4" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+        <path d="M265,108 L280,96 L310,90" fill="none" stroke="#1a6fc4" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+        <path d="M310,90 L345,85" fill="none" stroke="#1a6fc4" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+        <path d="M192,108 L192,90 L200,80" fill="none" stroke="#4a9adc" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+
+        <text x="165" y="225" fill="#1a4a7a" font-size="8" font-style="italic">Kimstergat</text>
+        <text x="235" y="160" fill="#1a4a7a" font-size="8" font-style="italic">Pollendam</text>
+        <text x="268" y="115" fill="#1a4a7a" font-size="8" font-style="italic">Blauwe Slenk</text>
+        <text x="310" y="82" fill="#1a4a7a" font-size="8" font-style="italic">T-Gat</text>
+
+        <path d="M192,238 L192,212 C192,196 198,186 210,179 L230,169 L250,153 C260,143 265,133 265,121 L265,109 L280,97 L310,91 L345,86" fill="none" stroke="#e74c3c" stroke-width="2" stroke-dasharray="5,3" opacity="0.8"/>
+
+        <circle cx="192" cy="215" r="6" fill="#e74c3c" opacity="0.9"/>
+        <text x="205" y="213" fill="#c0392b" font-size="9" font-weight="700">⚑ Start Do</text>
+        <circle cx="355" cy="93" r="6" fill="#e67e22" opacity="0.9"/>
+        <text x="362" y="91" fill="#b7590a" font-size="9" font-weight="700">⚑ Start Vr</text>
+
+        <text x="192" y="270" text-anchor="middle" fill="#2a2a4a" font-size="9" font-weight="700">HARLINGEN</text>
+        <text x="355" y="65" text-anchor="middle" fill="#2a4a2a" font-size="9" font-weight="700">West-Terschelling</text>
+
+        <!-- Getijstroomaarten (dynamisch) -->
+        <g id="currentArrows"></g>
+
+        <!-- Windbox met richting-indicator -->
+        <rect x="6" y="90" width="86" height="72" rx="5" fill="white" opacity="0.92"/>
+        <text x="49" y="104" text-anchor="middle" fill="#1a4a7a" font-size="8" font-weight="700">WIND (MODEL)</text>
+        <text x="49" y="116" text-anchor="middle" id="mapWindDir" fill="#1a2332" font-size="9" font-weight="700">NNO · 5 kts</text>
+        <text x="49" y="127" text-anchor="middle" id="mapWindBft" fill="#5a6a7e" font-size="8">Beaufort 1–3</text>
+        <!-- Mini-kompas voor windrichting -->
+        <circle cx="26" cy="148" r="11" fill="#edf5ff" stroke="#1a6fc4" stroke-width="1.2"/>
+        <text x="26" y="141" text-anchor="middle" fill="#7a9ab8" font-size="6" font-weight="600">N</text>
+        <text x="26" y="161" text-anchor="middle" fill="#7a9ab8" font-size="6" font-weight="600">Z</text>
+        <g id="windArrowGroup" transform="translate(26,148) rotate(35)">
+          <line x1="0" y1="8" x2="0" y2="-8" stroke="#e74c3c" stroke-width="2.5" stroke-linecap="round"/>
+          <polygon points="0,-11 -3.5,-4 3.5,-4" fill="#e74c3c"/>
+          <circle cx="0" cy="0" r="2.5" fill="#1a4a7a"/>
+        </g>
+        <text x="62" y="145" text-anchor="middle" id="mapWindSpd" fill="#1a4a7a" font-size="10" font-weight="800">5kt</text>
+        <text x="62" y="157" text-anchor="middle" id="mapWindDirShort" fill="#5a6a7e" font-size="8">NNO</text>
+
+        <line x1="420" y1="305" x2="480" y2="305" stroke="#7a8a9e" stroke-width="1.5"/>
+        <line x1="420" y1="302" x2="420" y2="308" stroke="#7a8a9e" stroke-width="1.5"/>
+        <line x1="480" y1="302" x2="480" y2="308" stroke="#7a8a9e" stroke-width="1.5"/>
+        <text x="450" y="315" text-anchor="middle" fill="#7a8a9e" font-size="8">~5 nm</text>
+      </svg>
+
+      <div class="tide-info-bar">
+        <span><strong>Fase:</strong> <span id="tidePhaseDesc">HW −2h — Eb gaande</span></span>
+        <span><strong>Kimstergat:</strong> <span id="tidalKimstergat">~1.5 kts ↗ N</span></span>
+        <span><strong>Blauwe Slenk:</strong> <span id="tidalBlauweSlenk">~1.0 kts ↗ NW</span></span>
+        <span><strong>T-Gat:</strong> <span id="tidalTGat">~1.2 kts ↗ W</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELTA TRACKER -->
+  <div class="card">
+    <div class="delta-header">
+      <div class="card-title" style="margin-bottom:0;">📈 Forecast Variaties</div>
+      <div class="delta-updates" id="updateCount">Update 1 van 1</div>
+    </div>
+    <div style="font-size:12px;color:#7a8a9e;margin-bottom:12px;">Vergelijking huidige verwachting t.o.v. vorige update (do 28 mei, start 10:20).</div>
+    <div class="delta-grid" id="deltaGrid"></div>
+    <div class="delta-history">
+      <div class="delta-history-title">Updatehistorie</div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- STRATEGIE -->
+  <div class="card">
+    <div class="card-title">🧭 Zeilstrategie — Swan 54</div>
+    <div class="strategy-grid">
+      <div class="sail-card warning">
+        <span class="sail-badge warn">Heen · Do 28 ⚠️ Licht!</span>
+        <div class="sail-name">Groot + Genua</div>
+        <div class="sail-when">Koers ~N-NW, NNO wind = opkruisen / hoog aan de wind</div>
+        <div class="sail-note">Wind LICHT (gem. 5 kts) en van NO — tegenwind richting Terschelling. Maximaal zeiloppervlak. Code 65 NIET geschikt. Verwacht trage race.</div>
+      </div>
+      <div class="sail-card highlight">
+        <span class="sail-badge">Terug · Vr 29 ⭐</span>
+        <div class="sail-name">Groot + Genua / Code 65 later</div>
+        <div class="sail-when">ZZO → Z → W shifting wind, 11 kts gem.</div>
+        <div class="sail-note">Start close-hauled (ZZO wind, Harlingen koers ZO). Code 65 kans later als wind naar WZW/W draait (AWA &gt;90°). Vlagen tot 22 kts: reefscore gereed houden.</div>
+      </div>
+    </div>
+    <div class="nav-tips">
+      <div class="nav-tip"><span class="nav-tip-icon">📻</span><span><strong>VHF 16</strong> continu bewaken. AIS aan. VTS Harlingen aanmeldplicht.</span></div>
+      <div class="nav-tip"><span class="nav-tip-icon">🗺️</span><span><strong>Route:</strong> Kimstergat → Pollendam → Blauwe Slenk → Terschellinger Gat</span></div>
+      <div class="nav-tip"><span class="nav-tip-icon">⚠️</span><span><strong>Stroom 1.5–2 kts</strong> op de Waddenzee — bij 5 kts wind op do 28 is stroom <em>dominant</em>. Gebruik stroomatlassen strategisch.</span></div>
+      <div class="nav-tip"><span class="nav-tip-icon">🔦</span><span><strong>Diepgang ~2.2m.</strong> Do 28: laagtij 15:36. Vr 29: laagtij al om 14:40. Houd de geul strikt aan.</span></div>
+    </div>
+  </div>
+
+  <!-- CONCURRENTEN -->
+  <div class="card">
+    <div class="card-title">🏆 Deelnemers — Relevante klassen</div>
+    <div style="font-size:12px;color:#5a6a7e;margin-bottom:10px;">120 boten totaal · Swan 54 verwacht in Klasse 1 of 4 (ORC)</div>
+    <table class="comp-table">
+      <tr><th>Boot</th><th>Schipper</th><th>Klasse</th></tr>
+      <tr><td colspan="3" class="comp-section-title">Klasse 1 — ORC GPH &lt; 642 (snelste)</td></tr>
+      <tr><td>vita</td><td>Daan Hingst</td><td><span class="class-badge cls1">Kl. 1</span></td></tr>
+      <tr><td>Jefferson Airplane</td><td>P.H.J. Bakker</td><td><span class="class-badge cls1">Kl. 1</span></td></tr>
+      <tr><td>Midnight</td><td>Rimmert de Jong</td><td><span class="class-badge cls1">Kl. 1</span></td></tr>
+      <tr><td>Tacksails</td><td>Peter van der Schaaf</td><td><span class="class-badge cls1">Kl. 1</span></td></tr>
+      <tr><td>Advance Romance</td><td>Hette Hoekema</td><td><span class="class-badge cls1">Kl. 1</span></td></tr>
+      <tr><td colspan="3" class="comp-section-title">Klasse 4 — ORC GPH ≥ 642</td></tr>
+      <tr><td>Modoc</td><td>Frederik Winnubst</td><td><span class="class-badge cls4">Kl. 4</span></td></tr>
+      <tr><td>Bojangles</td><td>Peter Engel</td><td><span class="class-badge cls4">Kl. 4</span></td></tr>
+      <tr><td>Hebbes</td><td>Jeroen Lijkendijk</td><td><span class="class-badge cls4">Kl. 4</span></td></tr>
+      <tr><td>Coolrunnings</td><td>Frank Braak</td><td><span class="class-badge cls4">Kl. 4</span></td></tr>
+      <tr><td>Kolibri</td><td>Pim van den Brink</td><td><span class="class-badge cls4">Kl. 4</span></td></tr>
+    </table>
+  </div>
+
+  <!-- CHECKLIST -->
+  <div class="card">
+    <div class="card-title">✅ Pre-Race Checklist</div>
+    <ul class="checklist" id="checklist">
+      <li class="check-item" onclick="toggle(this)"><div class="check-box"></div><span class="check-text">KNMI Marifoon checken op <em>wo 27 mei 18:00</em> voor definitieve wind</span></li>
+      <li class="check-item" onclick="toggle(this)"><div class="check-box"></div><span class="check-text">Getijden verifiëren via Rijkswaterstaat/Waterkaart (28 &amp; 29 mei)</span></li>
+      <li class="check-item" onclick="toggle(this)"><div class="check-box"></div><span class="check-text">Stroomatlassen Waddenzee aan boord?</span></li>
+      <li class="check-item" onclick="toggle(this)"><div class="check-box"></div><span class="check-text">VHF marifoon gecheckt (ch. 16 · Kustwacht <em>112</em> / VHF 70)</span></li>
+      <li class="check-item" onclick="toggle(this)"><div class="check-box"></div><span class="check-text">KNRM Harlingen: <em>+31 517 414 949</em> in noodlijst</span></li>
+      <li class="check-item" onclick="toggle(this)"><div class="check-box"></div><span class="check-text">Code 65 A4.5 gecheckt — lijnen, halzen, schoten klaar</span></li>
+      <li class="check-item" onclick="toggle(this)"><div class="check-box"></div><span class="check-text">AIS transponder aan, naam correct</span></li>
+      <li class="check-item" onclick="toggle(this)"><div class="check-box"></div><span class="check-text">Tijdregistratie finish-procedure afgesproken met crew</span></li>
+    </ul>
+  </div>
+
+  <!-- LINKS -->
+  <div class="card">
+    <div class="card-title">🔗 Snelle links</div>
+    <div class="links-grid">
+      <a class="link-btn" href="https://www.knmi.nl/nederland-nu/maritiem/marifoon" target="_blank"><span class="link-icon">🌤️</span>KNMI Marifoon</a>
+      <a class="link-btn" href="https://nl.windfinder.com/weatherforecast/harlingen" target="_blank"><span class="link-icon">💨</span>Windfinder Superforecast</a>
+      <a class="link-btn" href="https://windy.app/forecast2/spot/75280/harlingen" target="_blank"><span class="link-icon">🌊</span>Windy.app Harlingen</a>
+      <a class="link-btn" href="https://waterkaart.net/gids/getij.php?plaats=Harlingen" target="_blank"><span class="link-icon">⏱️</span>Getijden Harlingen</a>
+      <a class="link-btn" href="https://www.htrace.nl/index.php/wedstrijdinfo/deelnemers-2026" target="_blank"><span class="link-icon">🏁</span>Deelnemers 2026</a>
+      <a class="link-btn" href="https://www.htrace.nl/images/2026/Aankondiging_HT_Race_2026.pdf" target="_blank"><span class="link-icon">📄</span>Officiële aankondiging</a>
+    </div>
+  </div>
+</div>
+
+<div class="update-bar">
+  <span>Laatste update: <strong id="lastUpdate">26 mei 2026, 20:15</strong></span>
+  <span>Bron: <span id="windSource">Windfinder Superforecast (KNMI/ECMWF) · Windfinder GFS · Waterkaart</span></span>
+</div>
+
+<script>
+// ==============================================================
+// WIND_DATA — vervangen door scheduled task via Open-Meteo
+// Harlingen: 53.17°N 5.42°E | Terschelling: 53.36°N 5.22°E
+// Model: knmi_seamless (Harmonie-AROME + ECMWF blend)
+// ==============================================================
+const WIND_DATA = {
+  lastUpdate: '26 mei 2026, 20:15',
+  source: 'Windfinder Superforecast (KNMI/ECMWF) · Windfinder GFS · Waterkaart',
+  dag28: {
+    hours:      ['06','07','08','09','10','11','12','13','14','15','16','17','18','19','20'],
+    wind:       [ 5,  5,  6,  6,  5,  4,  3,  2,  2,  3,  3,  5,  9,  9,  9],
+    gusts:      [ 6,  6,  9,  9,  7,  5,  5,  4,  4,  4,  4,  6,  9, 12, 12],
+    avgKts:     5,
+    maxKts:     12,
+    bft:        '1–3',
+    dir:        'NNO → NO',
+    compassRot: 35
+  },
+  dag29: {
+    hours:      ['08','09','10','11','12','13','14','15','16','17','18','19','20'],
+    wind:       [13, 13, 13, 13, 13, 13, 12, 11, 11, 10,  9,  8,  7],
+    gusts:      [22, 21, 20, 18, 18, 18, 18, 16, 15, 13, 11, 10,  9],
+    avgKts:     11,
+    maxKts:     22,
+    bft:        '3–4',
+    dir:        'ZZO → Z → W',
+    compassRot: 208
+  }
+};
+// ==============================================================
+// END WIND_DATA
+// ==============================================================
+
+// Countdown
+function updateCountdown() {
+  const race = new Date('2026-05-28T10:20:00+02:00');
+  const diff = race - new Date();
+  document.getElementById('daysLeft').textContent = Math.max(0, Math.floor(diff / 86400000));
+}
+updateCountdown();
+
+// Populate wind data into DOM
+function applyWindData() {
+  const d = WIND_DATA;
+  document.getElementById('lastUpdate').textContent = d.lastUpdate;
+  document.getElementById('windSource').textContent = d.source;
+
+  document.getElementById('avgDo').textContent = d.dag28.avgKts;
+  document.getElementById('maxDo').textContent = d.dag28.maxKts;
+  document.getElementById('bftDo').textContent = d.dag28.bft;
+  document.getElementById('dirDo').textContent = d.dag28.dir;
+  document.getElementById('compassDo').style.transform = `translate(-50%,-100%) rotate(${d.dag28.compassRot}deg)`;
+
+  document.getElementById('avgVr').textContent = d.dag29.avgKts;
+  document.getElementById('maxVr').textContent = d.dag29.maxKts;
+  document.getElementById('bftVr').textContent = d.dag29.bft;
+  document.getElementById('dirVr').textContent = d.dag29.dir;
+  document.getElementById('compassVr').style.transform = `translate(-50%,-100%) rotate(${d.dag29.compassRot}deg)`;
+}
+applyWindData();
+
+// Wind tabs
+function showDay(idx, el) {
+  document.querySelectorAll('.day-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('day-0').style.display = idx === 0 ? 'block' : 'none';
+  document.getElementById('day-1').style.display = idx === 1 ? 'block' : 'none';
+  updateMapWind(idx);
+}
+
+// Charts driven by WIND_DATA
+const cOpts = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: true, labels: { font: { size: 10 }, color: '#5a6a7e' } } },
+  scales: {
+    x: { grid: { display: false }, ticks: { font: { size: 10 }, color: '#7a8a9e' } },
+    y: { min: 0, max: 25, grid: { color: '#f0f4f8' }, ticks: { font: { size: 10 }, color: '#7a8a9e', callback: v => v + ' kts' } }
+  }
+};
+new Chart(document.getElementById('windChart0'), {
+  type: 'bar',
+  data: {
+    labels: WIND_DATA.dag28.hours,
+    datasets: [
+      { label: 'Vlagen', data: WIND_DATA.dag28.gusts, backgroundColor: 'rgba(173,216,255,0.5)', borderRadius: 3, order: 2 },
+      { label: 'Wind',   data: WIND_DATA.dag28.wind,  backgroundColor: '#1a6fc4', borderRadius: 3, order: 1 }
+    ]
+  }, options: cOpts
+});
+new Chart(document.getElementById('windChart1'), {
+  type: 'bar',
+  data: {
+    labels: WIND_DATA.dag29.hours,
+    datasets: [
+      { label: 'Vlagen', data: WIND_DATA.dag29.gusts, backgroundColor: 'rgba(173,216,255,0.5)', borderRadius: 3, order: 2 },
+      { label: 'Wind',   data: WIND_DATA.dag29.wind,  backgroundColor: '#1a6fc4', borderRadius: 3, order: 1 }
+    ]
+  }, options: cOpts
+});
+
+// Stroomkaart tidal data
+const tidalData = {
+  '-6': { label:'HW −6h — Begin vloed', phase:'vloed', kim:{spd:0.3,dir:'N 0.3 kts',ang:0},    bs:{spd:0.2,dir:'NW 0.2 kts',ang:315},  tg:{spd:0.4,dir:'O 0.4 kts',ang:90},     plaat:0.9 },
+  '-5': { label:'HW −5h — Vloed opkomend',phase:'vloed',kim:{spd:0.8,dir:'N 0.8 kts',ang:0},   bs:{spd:0.6,dir:'NW 0.6 kts',ang:315},  tg:{spd:0.9,dir:'O 0.9 kts',ang:90},     plaat:0.85},
+  '-4': { label:'HW −4h — Vloed sterk',   phase:'vloed',kim:{spd:1.4,dir:'N 1.4 kts',ang:0},   bs:{spd:1.1,dir:'NW 1.1 kts',ang:315},  tg:{spd:1.5,dir:'ONO 1.5 kts',ang:70},   plaat:0.7 },
+  '-3': { label:'HW −3h — Vloed sterkst', phase:'vloed',kim:{spd:1.8,dir:'N 1.8 kts',ang:0},   bs:{spd:1.4,dir:'NNW 1.4 kts',ang:340}, tg:{spd:1.9,dir:'ONO 1.9 kts',ang:70},   plaat:0.5 },
+  '-2': { label:'HW −2h — Eb aankomend',  phase:'eb',   kim:{spd:1.5,dir:'N 1.5 kts',ang:0},   bs:{spd:1.1,dir:'NW 1.1 kts',ang:315},  tg:{spd:1.2,dir:'O 1.2 kts',ang:90},     plaat:0.6 },
+  '-1': { label:'HW −1h — Kentering',     phase:'eb',   kim:{spd:0.6,dir:'N 0.6 kts',ang:0},   bs:{spd:0.4,dir:'NNW 0.4 kts',ang:340}, tg:{spd:0.5,dir:'NO 0.5 kts',ang:45},    plaat:0.7 },
+  '0':  { label:'HW — Kentering / slack',      phase:'slack',kim:{spd:0.2,dir:'var 0.2 kts',ang:180},bs:{spd:0.1,dir:'var 0.1 kts',ang:180},tg:{spd:0.2,dir:'var 0.2 kts',ang:180},   plaat:0.5 },
+  '1':  { label:'HW +1h — Begin eb',           phase:'eb',   kim:{spd:0.7,dir:'Z 0.7 kts',ang:180}, bs:{spd:0.5,dir:'ZO 0.5 kts',ang:135},  tg:{spd:0.6,dir:'W 0.6 kts',ang:270},    plaat:0.6 },
+  '2':  { label:'HW +2h — Eb opkomend',        phase:'eb',   kim:{spd:1.3,dir:'Z 1.3 kts',ang:180}, bs:{spd:1.0,dir:'ZO 1.0 kts',ang:135},  tg:{spd:1.1,dir:'W 1.1 kts',ang:270},    plaat:0.7 },
+  '3':  { label:'HW +3h — Eb sterkst',         phase:'eb',   kim:{spd:1.9,dir:'ZZO 1.9 kts',ang:160},bs:{spd:1.5,dir:'ZO 1.5 kts',ang:135}, tg:{spd:1.7,dir:'WZW 1.7 kts',ang:250},  plaat:0.9 },
+  '4':  { label:'HW +4h — Eb sterk',           phase:'eb',   kim:{spd:1.6,dir:'ZZO 1.6 kts',ang:160},bs:{spd:1.3,dir:'ZO 1.3 kts',ang:135}, tg:{spd:1.4,dir:'W 1.4 kts',ang:270},    plaat:1.0 },
+  '5':  { label:'HW +5h — Eb afnemend',        phase:'eb',   kim:{spd:1.0,dir:'Z 1.0 kts',ang:180}, bs:{spd:0.8,dir:'ZO 0.8 kts',ang:135},  tg:{spd:0.9,dir:'W 0.9 kts',ang:270},    plaat:1.0 },
+  '6':  { label:'HW +6h — Begin vloed',        phase:'vloed',kim:{spd:0.4,dir:'N 0.4 kts',ang:0},   bs:{spd:0.3,dir:'NW 0.3 kts',ang:315},  tg:{spd:0.4,dir:'O 0.4 kts',ang:90},     plaat:1.0 },
+};
+
+const arrowPositions = [
+  {x:192,y:230,loc:'kim'},{x:210,y:198,loc:'kim'},{x:230,y:175,loc:'kim'},
+  {x:250,y:153,loc:'bs'}, {x:262,y:130,loc:'bs'}, {x:265,y:110,loc:'bs'},
+  {x:290,y:96, loc:'tg'}, {x:320,y:90, loc:'tg'}, {x:343,y:88, loc:'tg'},
+];
+
+function makeArrowSVG(x, y, angleDeg, speed, phase) {
+  const color = phase === 'vloed' ? '#e74c3c' : phase === 'eb' ? '#1a4a7a' : '#888';
+  const size = Math.max(6, Math.min(18, speed * 6 + 5));
+  const rad = (angleDeg - 90) * Math.PI / 180;
+  const dx = Math.cos(rad) * size, dy = Math.sin(rad) * size;
+  const px = x - dx * 0.3, py = y - dy * 0.3;
+  const nx = x + dx * 0.7, ny = y + dy * 0.7;
+  const pX = -dy/size*4, pY = dx/size*4;
+  const b1x = nx-dx*0.35+pX, b1y = ny-dy*0.35+pY;
+  const b2x = nx-dx*0.35-pX, b2y = ny-dy*0.35-pY;
+  const op = Math.min(1, 0.5 + speed * 0.25);
+  return `<line x1="${px}" y1="${py}" x2="${nx-dx*0.15}" y2="${ny-dy*0.15}" stroke="${color}" stroke-width="2.5" stroke-linecap="round" opacity="${op}"/>
+          <polygon points="${nx},${ny} ${b1x},${b1y} ${b2x},${b2y}" fill="${color}" opacity="${op}"/>`;
+}
+
+function updateMapWind(dayIdx) {
+  const d = dayIdx === 0 ? WIND_DATA.dag28 : WIND_DATA.dag29;
+  document.getElementById('windArrowGroup').setAttribute('transform', `translate(26,148) rotate(${d.compassRot})`);
+  document.getElementById('mapWindDir').textContent = `${d.dir} · ${d.avgKts} kts`;
+  document.getElementById('mapWindBft').textContent = `Beaufort ${d.bft}`;
+  document.getElementById('mapWindSpd').textContent = `${d.avgKts}kt`;
+  document.getElementById('mapWindDirShort').textContent = d.dir.split(' ')[0];
+}
+
+function updateMap(val) {
+  const d = tidalData[String(val)];
+  if (!d) return;
+  document.getElementById('sliderLabel').textContent = val == 0 ? 'HW (kentering)' : (val < 0 ? `HW ${val}h` : `HW +${val}h`);
+  document.getElementById('tidePhaseDesc').textContent = d.label;
+  document.getElementById('tidalKimstergat').textContent = d.kim.dir;
+  document.getElementById('tidalBlauweSlenk').textContent = d.bs.dir;
+  document.getElementById('tidalTGat').textContent = d.tg.dir;
+  ['plaat1','plaat2','plaat3','plaat4'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.setAttribute('opacity', d.plaat);
+  });
+  let svg = '';
+  arrowPositions.forEach(p => {
+    const loc = p.loc === 'kim' ? d.kim : p.loc === 'bs' ? d.bs : d.tg;
+    svg += makeArrowSVG(p.x, p.y, loc.ang, loc.spd, d.phase);
+  });
+  document.getElementById('currentArrows').innerHTML = svg;
+}
+
+updateMap(-2);
+updateMapWind(0);
+
+// Delta tracker
+const STORAGE_KEY = 'htrace_forecast_history';
+const CURRENT = {
+  date:       WIND_DATA.lastUpdate,
+  windDo_kts: WIND_DATA.dag28.avgKts,
+  gustDo_kts: WIND_DATA.dag28.maxKts,
+  dirDo:      WIND_DATA.dag28.dir,
+  windVr_kts: WIND_DATA.dag29.avgKts,
+  gustVr_kts: WIND_DATA.dag29.maxKts,
+  dirVr:      WIND_DATA.dag29.dir,
+};
+
+function loadHistory() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; } }
+function saveHistory(h) { localStorage.setItem(STORAGE_KEY, JSON.stringify(h)); }
+
+function initDelta() {
+  let history = loadHistory();
+  if (!history.length || history[history.length - 1].date !== CURRENT.date) {
+    history.push({ ...CURRENT });
+    saveHistory(history);
+  }
+  document.getElementById('updateCount').textContent = `Update ${history.length} van ${history.length}`;
+  const prev = history.length >= 2 ? history[history.length - 2] : null;
+  const cur  = history[history.length - 1];
+
+  function deltaCard(label, curVal, prevVal, unit, higherIsBad) {
+    const diff = prev ? (curVal - prevVal) : 0;
+    let cls = 'neutral', arrow = '—', changeText = prev ? 'Onveranderd' : 'Eerste meting';
+    if (diff > 0) { cls = higherIsBad ? 'up' : 'down'; arrow = `▲ +${diff} ${unit}`; changeText = `${higherIsBad ? '↑ Toegenomen' : '↓ Afgenomen'} t.o.v. ${prev.date}`; }
+    if (diff < 0) { cls = higherIsBad ? 'down' : 'up';  arrow = `▼ ${diff} ${unit}`; changeText = `${higherIsBad ? '↓ Afgenomen' : '↑ Toegenomen'} t.o.v. ${prev.date}`; }
+    return `<div class="delta-card ${cls}">
+      <div class="delta-label">${label}</div>
+      <div class="delta-val">${curVal} <span style="font-size:13px;font-weight:400;color:#7a8a9e;">${unit}</span></div>
+      ${prev ? `<div class="delta-prev">Vorig: ${prevVal} ${unit}</div>` : ''}
+      <div class="delta-change">${arrow !== '—' ? arrow : (prev ? '= Onveranderd' : '—')}</div>
+    </div>`;
+  }
+
+  document.getElementById('deltaGrid').innerHTML =
+    deltaCard('Wind Do 28 (gem.)', cur.windDo_kts, prev?.windDo_kts, 'kts', true) +
+    deltaCard('Vlagen Do 28',      cur.gustDo_kts, prev?.gustDo_kts, 'kts', true) +
+    deltaCard('Wind Vr 29 (gem.)', cur.windVr_kts, prev?.windVr_kts, 'kts', true) +
+    deltaCard('Vlagen Vr 29',      cur.gustVr_kts, prev?.gustVr_kts, 'kts', true);
+
+  const hEl = document.getElementById('historyList');
+  if (history.length <= 1) {
+    hEl.innerHTML = '<div class="no-history">Nog geen eerdere updates — eerste run vandaag.</div>';
+  } else {
+    let html = '';
+    history.slice().reverse().forEach((h, i) => {
+      const isLatest = i === 0;
+      const prev2 = history.slice().reverse()[i + 1];
+      const diff = prev2 ? h.windDo_kts - prev2.windDo_kts : 0;
+      const dCls = diff > 0 ? 'pos' : diff < 0 ? 'neg' : 'zero';
+      const dStr = diff > 0 ? `▲ +${diff}` : diff < 0 ? `▼ ${diff}` : '=';
+      html += `<div class="history-row">
+        <span class="history-date">${h.date}${isLatest ? ' <strong>(huidig)</strong>' : ''}</span>
+        <span class="history-wind">Do: ${h.windDo_kts} kts ${h.dirDo} | Vr: ${h.windVr_kts} kts</span>
+        <span class="history-delta ${dCls}">${prev2 ? dStr + ' kts' : '—'}</span>
+      </div>`;
+    });
+    hEl.innerHTML = html;
+  }
+}
+initDelta();
+
+// Checklist
+function toggle(el) { el.classList.toggle('done'); saveChecklist(); }
+function saveChecklist() {
+  const state = Array.from(document.querySelectorAll('.check-item')).map(i => i.classList.contains('done'));
+  localStorage.setItem('htrace_checklist', JSON.stringify(state));
+}
+function loadChecklist() {
+  try {
+    const state = JSON.parse(localStorage.getItem('htrace_checklist')) || [];
+    document.querySelectorAll('.check-item').forEach((el, i) => { if (state[i]) el.classList.add('done'); });
+  } catch {}
+}
+loadChecklist();
+</script>
+</body>
+</html>
